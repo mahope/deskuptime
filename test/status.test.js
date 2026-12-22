@@ -2063,7 +2063,7 @@ test('loadState drops a corrupt license record instead of granting Pro', (t) => 
   write('just a string');
   assert.equal(loadState(options).license, undefined);
 
-  write({ key: LICENSE_KEY.toUpperCase(), instance: ' deskuptime-maskine ', status: 'active', validatedAt: '2026-09-24T12:00:00Z' });
+  write({ key: LICENSE_KEY.toUpperCase(), instance: ' deskuptime-maskine ', status: 'active', validatedAt: new Date().toISOString() });
   const loaded = loadState(options);
   assert.equal(isPro(loaded), true);
   assert.equal(loaded.license.key, LICENSE_KEY, 'the key is normalised on load');

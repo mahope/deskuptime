@@ -3,8 +3,9 @@ name: Publish
 # Publishes to npm and creates the GitHub release when a version tag is pushed:
 #   npm run release -- patch      # npm version + git push --follow-tags
 #
-# Needs the NPM_TOKEN repository secret (npm granular access token, read/write
-# on the @mahope scope, bypass 2FA). Provenance is attached via GitHub OIDC.
+# Signs in with npm Trusted Publishing (GitHub OIDC): there is no npm token to
+# store or renew. npm only accepts this exact workflow filename, so renaming the
+# file means a new Trusted Publisher on npmjs.com — see README, "Releasing".
 #
 # v*-cli tags belong to release-cli.yml (Homebrew tarball) and are excluded here.
 
@@ -22,11 +23,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # A tag checkout has no main branch, and test/actionref.test.js resolves
+          # the @main that README tells customers to use.
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+          package-manager-cache: false
 
       - name: Install
         run: npm ci --ignore-scripts
@@ -50,10 +56,10 @@ jobs:
           echo "RELEASE_TAG=v$version" >> "$GITHUB_ENV"
 
       - name: Publish to npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish --provenance --access public
 
+      # --latest=false: releases/latest is the desktop download README links to,
+      # and a CLI release carries no installers.
       - name: Create GitHub release if it does not exist
         env:
           GH_TOKEN: ${{ github.token }}
@@ -62,5 +68,5 @@ jobs:
             echo "release $RELEASE_TAG already exists"
           else
             gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-              --title "$RELEASE_TAG" --generate-notes
+              --title "$RELEASE_TAG" --generate-notes --latest=false
           fi

@@ -1,6 +1,6 @@
 {
   "name": "@mahope/deskuptime",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "description": "Uptime, SSL expiry and content-change alerts from your terminal or CI. Free MIT CLI — DeskUptime Pro ($19 one-time, 3 machines) adds unlimited URLs, webhook alerts, client reports, the desktop app.",
   "main": "src/engine.js",
   "bin": {

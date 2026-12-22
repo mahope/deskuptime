@@ -57,8 +57,27 @@ test("spec'en erklærer de uimplementerede kanaler som ikke-implementeret", () =
 });
 
 test('README peger på det faktiske desktop-download, ikke på et ubekræftet domæne', () => {
-  assert.ok(readme.includes('releases/tag/desktop-v0.2.7'), 'README mangler link til desktop-releasen');
+  assert.ok(readme.includes('https://github.com/mahope/deskuptime/releases/latest'), 'README mangler link til desktop-releasen');
+  for (const [name, text] of [['README.md', readme], ['docs/pro-alerts.md', spec], ['--help', help]]) {
+    assert.doesNotMatch(text, /desktop-v\d|DeskUptime_\d/, `${name} låser desktop-downloadet til én version`);
+  }
   assert.ok(!/deskuptime\.com\/[^\s)]*download/i.test(readme), 'README lover en download fra deskuptime.com');
+});
+
+test('CLI-udgivelser overtager ikke releases/latest, som er desktop-downloadet', () => {
+  for (const name of ['publish.yml', 'release-cli.yml']) {
+    const workflow = readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf-8');
+    const create = /gh release create[\s\S]*?(?=\n\s*fi\b)/.exec(workflow)?.[0];
+    assert.ok(create, `${name} opretter ingen release`);
+    assert.ok(create.includes('--latest=false'), `${name} ville gøre en release uden installere til "latest"`);
+  }
+});
+
+test('npm-udgivelsen bruger Trusted Publishing og intet token', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/publish.yml', import.meta.url), 'utf-8');
+  assert.match(workflow, /^\s+id-token: write$/m);
+  assert.match(workflow, /run: npm publish --provenance --access public$/m);
+  assert.doesNotMatch(workflow, /NODE_AUTH_TOKEN|secrets\.NPM_TOKEN/);
 });
 
 test('kun det aftalte betalingslink og donationslinket forekommer', () => {

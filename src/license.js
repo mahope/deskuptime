@@ -286,7 +286,7 @@ export async function deactivateLicense(licenseKey, deviceId = getDeviceId(), { 
   if (!KEY_PATTERN.test(key)) {
     return { deactivated: false, error: 'Stored license key is malformed — nothing was sent to the server' };
   }
-  const r = await post('deactivate', { license_key: key, device_id: deviceId }, { timeoutMs, attempts, retryDelayMs });
+  const r = await post('deactivate', { license_key: key, device_id: deviceId, product: PRODUCT_KEY }, { timeoutMs, attempts, retryDelayMs });
   if (r.status === 200 && r.data.ok === true) {
     return { deactivated: r.data.deactivated === true, devicesInUse: r.data.devices_in_use ?? null, error: null };
   }
