@@ -56,11 +56,22 @@ function loopWith(urls, file) {
   return state;
 }
 
+/**
+ * Write the file as a second process would: later than the loop did. Two writes
+ * within one kernel clock tick get the same mtime, so the order is set rather
+ * than left to how fast the machine is.
+ */
+function writeLater(file, content) {
+  const later = new Date(stateFileMtimeMs(file) + 1000);
+  writeFileSync(file, JSON.stringify(content, null, 2));
+  utimesSync(file, later, later);
+}
+
 /** What `deskuptime unwatch` (or a cron pass, or a restore) leaves behind. */
 function anotherWriterKeeps(file, urls) {
   const onDisk = JSON.parse(readFileSync(file, 'utf8'));
   onDisk.urls = Object.fromEntries(urls.map(url => [url, onDisk.urls[url] || entry()]));
-  writeFileSync(file, JSON.stringify(onDisk, null, 2));
+  writeLater(file, onDisk);
 }
 
 test('a URL the file no longer has is dropped from the running loop', () => {
@@ -112,7 +123,7 @@ test('a removal is adopted, and the entries of the URLs that stay are still merg
   const onDisk = JSON.parse(readFileSync(file, 'utf8'));
   onDisk.urls[A].lastChecked = '2026-09-26T21:30:00.000Z';
   onDisk.urls[A].checks = 9;
-  writeFileSync(file, JSON.stringify(onDisk, null, 2));
+  writeLater(file, onDisk);
 
   mergePersistedState(state, { stateFile: file });
 
