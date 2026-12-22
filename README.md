@@ -172,7 +172,7 @@ out are in [`docs/agency-report.md`](docs/agency-report.md).
 
 A one-time $19 purchase unlocks unlimited URLs, webhook alerts and the desktop app on
 up to 3 machines. The desktop app is a separate, closed-source download
-([`desktop-v0.2.7`](https://github.com/mahope/deskuptime/releases/tag/desktop-v0.2.7),
+([latest release](https://github.com/mahope/deskuptime/releases/latest),
 macOS + Windows); unlock it with your license key.
 
 **[Buy DeskUptime Pro](https://buy.stripe.com/7sY9AS9eX3Iu418fJ5bMQ01)** — one-time $19, key shown right after checkout and sent by email.
@@ -327,13 +327,42 @@ npm test
 
 - Product page: **https://deskuptime.com/**
 - This repository: the free CLI — `npm i -g @mahope/deskuptime` or `npx @mahope/deskuptime`
-- Desktop app download: **https://github.com/mahope/deskuptime/releases/tag/desktop-v0.2.7**
+- Desktop app download: **https://github.com/mahope/deskuptime/releases/latest**
 - Buy Pro: **https://buy.stripe.com/7sY9AS9eX3Iu418fJ5bMQ01**
 
 ## Releasing
 
 `npm run release -- patch` (or `minor`/`major`) bumps the version, commits and pushes the tag.
-CI publishes to npm and creates the GitHub release.
+CI publishes to npm and creates the GitHub release. If `package.json` already holds the
+new version, tag that commit instead: `git tag -a v0.2.9 -m v0.2.9 && git push origin v0.2.9`.
+A separate `vX.Y.Z-cli` tag on the same commit builds the curl/Homebrew tarball and
+updates the tap. What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md).
+
+`releases/latest` is the desktop app download, so both CLI workflows create their
+releases with `--latest=false`; only a desktop release may be marked as latest.
+
+### One-time npm setup (Trusted Publishing)
+
+[`publish.yml`](.github/workflows/publish.yml) signs in to npm with GitHub OIDC, so there
+is no npm token in the repository. npm has to be told once which workflow to trust:
+
+1. Open [the package settings](https://www.npmjs.com/package/@mahope/deskuptime/access)
+   on npmjs.com (Package settings → Trusted Publisher) and choose **GitHub Actions**.
+2. Fill in exactly:
+   - Organization or user: `mahope`
+   - Repository: `deskuptime`
+   - Workflow filename: `publish.yml` (the filename only, not the path)
+   - Environment name: leave empty
+   - Allowed actions: tick **`npm publish`**. New configurations only allow
+     `npm stage publish` by default, and this workflow publishes directly.
+3. Push the version tag within 2 days. A new configuration expires if its first
+   publish has not succeeded by then, and must be deleted and created again.
+4. After the first successful publish, set Publishing access to "Require two-factor
+   authentication and disallow tokens" and delete the unused `NPM_TOKEN` repository secret.
+
+A mismatch in any field shows up as `E404 Not Found` from `npm publish`, even though the
+package exists. The Homebrew tarball workflow does not use npm; it needs the `TAP_TOKEN`
+secret (a GitHub token with write access to `mahope/homebrew-tap`).
 
 ## License
 
