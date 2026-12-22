@@ -13,6 +13,10 @@ jobs:
         node: [24]
     steps:
       - uses: actions/checkout@v7
+        with:
+          # A pull request checkout has no main branch, and test/actionref.test.js
+          # resolves the @main that README tells customers to use.
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
