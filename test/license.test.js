@@ -5,7 +5,7 @@
 
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import {
   activateLicense,
@@ -156,12 +156,51 @@ test('validate: 503 and network errors are transient', async () => {
   assert.equal(res.transient, true);
 });
 
-test('deactivate: posts key and device_id (no product) to /deactivate', async () => {
+test('deactivate: posts key, device_id and product to /deactivate', async () => {
   mockFetch(200, { ok: true, deactivated: true, devices_in_use: 0 });
   const res = await deactivateLicense(KEY, 'dev-1');
   assert.equal(calls[0].url, 'https://mahope.tools/api/license/deactivate');
-  assert.deepEqual(calls[0].body, { license_key: KEY, device_id: 'dev-1' });
+  assert.deepEqual(calls[0].body, { license_key: KEY, device_id: 'dev-1', product: 'deskuptime-pro' });
   assert.equal(res.deactivated, true);
+});
+
+// ── The contract with mahope.tools, one row per answer and per endpoint ──
+const ENDPOINTS = [
+  ['activate', activateLicense, (res) => res.activated],
+  ['validate', validateLicense, (res) => res.valid],
+  ['deactivate', deactivateLicense, (res) => res.deactivated],
+];
+const CONTRACT = [
+  { name: '403', status: 403, body: { ok: false, error: 'License expired' }, transient: false, error: /License expired/ },
+  { name: '409', status: 409, body: { ok: false, error: 'Device limit reached' }, transient: false, error: /Device limit reached/ },
+  { name: '503', status: 503, body: { ok: false, error: 'Temporarily unavailable' }, transient: true, error: /Temporarily unavailable/ },
+  { name: 'network error', status: 0, body: new TypeError('fetch failed'), transient: true, error: /Network error/ },
+];
+for (const [endpoint, call, succeeded] of ENDPOINTS) {
+  for (const answer of CONTRACT) {
+    test(`contract: ${endpoint} on ${answer.name} is ${answer.transient ? 'a soft failure' : 'a verdict'}`, async () => {
+      mockFetch(answer.status, answer.body);
+      const res = await call(KEY, 'dev-1', NO_WAIT);
+      assert.equal(succeeded(res), false);
+      assert.equal(res.transient, answer.transient);
+      assert.match(res.error, answer.error);
+      assert.equal(calls.length, answer.transient ? LICENSE_ATTEMPTS : 1, 'only an answer without a verdict is re-asked');
+      for (const { url, body } of calls) {
+        assert.equal(url, `https://mahope.tools/api/license/${endpoint}`);
+        assert.deepEqual(body, { license_key: KEY, device_id: 'dev-1', product: 'deskuptime-pro' });
+      }
+    });
+  }
+}
+
+test('contract: no shipped file mentions the retired license servers', () => {
+  const src = new URL('../src/', import.meta.url);
+  const files = readdirSync(src, { recursive: true }).filter((name) => name.endsWith('.js'));
+  assert.ok(files.includes('license.js') && files.length > 5, 'the scan must reach the source tree');
+  for (const name of files) {
+    const source = readFileSync(new URL(name.replaceAll('\\', '/'), src), 'utf8');
+    assert.doesNotMatch(source, /lemon ?squeezy|hermes-passiv/i, `src/${name} still names a retired license server`);
+  }
 });
 
 // ── refreshLicense: cached Pro status with 7-day offline grace ──
